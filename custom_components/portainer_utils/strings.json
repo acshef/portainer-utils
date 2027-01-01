@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Portainer",
+        "description": "Enter your Portainer URL and access token (e.g. ptr_...).",
+        "data": {
+          "url": "Portainer URL",
+          "token": "Access token",
+          "verify_ssl": "Verify SSL certificate",
+          "timeout": "Timeout (seconds)"
+        }
+      },
+      "defaults": {
+        "title": "Command defaults",
+        "description": "Configure default options for the stack_redeploy command.",
+        "data": {
+          "stack_redeploy_prune": "Prune services",
+          "stack_redeploy_pull_image": "Re-pull image and redeploy"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to Portainer.",
+      "invalid_auth": "Invalid access token.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This Portainer instance is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Command defaults",
+        "description": "Update default options for the stack_redeploy command.",
+        "data": {
+          "stack_redeploy_prune": "Prune services",
+          "stack_redeploy_pull_image": "Re-pull image and redeploy"
+        }
+      }
+    }
+  },
+  "services": {
+    "stack_redeploy": {
+      "name": "Redeploy stack",
+      "description": "Fetch an existing web-editor stack's compose file and redeploy it in Portainer.",
+      "fields": {
+        "name": {
+          "name": "Stack name",
+          "description": "Name of the Portainer stack to redeploy."
+        },
+        "config_entry_id": {
+          "name": "Portainer instance",
+          "description": "Optional when only one instance is loaded; required when multiple instances are loaded."
+        },
+        "endpoint": {
+          "name": "Endpoint",
+          "description": "Optional Portainer endpoint name or numeric ID."
+        },
+        "prune": {
+          "name": "Prune services",
+          "description": "Prune services that are no longer referenced. Defaults to the integration configuration."
+        },
+        "pull_image": {
+          "name": "Re-pull image and redeploy",
+          "description": "Pull the latest images before redeploying. Defaults to the integration configuration."
+        }
+      }
+    }
+  }
+}

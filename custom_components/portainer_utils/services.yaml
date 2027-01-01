@@ -1,0 +1,37 @@
+stack_redeploy:
+  name: Redeploy stack
+  description: Fetch an existing web-editor stack's compose file and redeploy it in Portainer.
+  fields:
+    name:
+      name: Stack name
+      description: Name of the Portainer stack to redeploy.
+      required: true
+      example: my-stack
+      selector:
+        text:
+    config_entry_id:
+      name: Portainer instance
+      description: Optional when only one instance is loaded; required when multiple instances are loaded.
+      required: false
+      selector:
+        config_entry:
+          integration: portainer_utils
+    endpoint:
+      name: Endpoint
+      description: Optional Portainer endpoint name or numeric ID.
+      required: false
+      example: local
+      selector:
+        text:
+    prune:
+      name: Prune services
+      description: Prune services that are no longer referenced. Defaults to the integration configuration.
+      required: false
+      selector:
+        boolean:
+    pull_image:
+      name: Re-pull image and redeploy
+      description: Pull the latest images before redeploying. Defaults to the integration configuration.
+      required: false
+      selector:
+        boolean:

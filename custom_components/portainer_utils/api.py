@@ -2,7 +2,7 @@ import typing as t
 
 import requests
 
-from .const import *
+from .const import DEFAULT_TIMEOUT, DEFAULT_VERIFY_SSL
 
 
 class PortainerClient:

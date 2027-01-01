@@ -1,176 +1,83 @@
-# portainer-utils
+# Portainer Utils for Home Assistant
 
-A Flask REST API and Click CLI for Portainer-based utilities.
-
-## Requirements
-
-- Python 3.14+
-- [uv](https://docs.astral.sh/uv/) (recommended)
+A custom Home Assistant integration for redeploying Portainer stacks.
 
 ## Installation
 
-Install dependencies:
+Copy `custom_components/portainer_utils` into the `custom_components` directory of your Home Assistant configuration, restart Home Assistant, and add **Portainer Utils** from **Settings > Devices & services > Add integration**.
+
+The setup flow asks for the Portainer URL and access token, validates the connection, then lets you configure defaults for **Prune services** (on by default) and **Re-pull image and redeploy** (off by default). Defaults can be changed later in the integration's options.
+
+## Action
+
+The integration provides `portainer_utils.stack_redeploy`:
+
+```yaml
+action: portainer_utils.stack_redeploy
+data:
+  name: my-stack
+  endpoint: local
+```
+
+`name` is required. `endpoint` can be omitted or set to an endpoint name or numeric ID. `prune` and `pull_image` are optional per-call overrides; when omitted, the selected Portainer instance's configured defaults are used.
+
+When a response is requested, the action returns Portainer's updated Stack object directly (without a success wrapper). For example, a successful `esphome` redeploy returned this shape:
+
+```json
+{
+  "AdditionalFiles": "<redacted>",
+  "AutoUpdate": null,
+  "CreatedBy": "<user>",
+  "CreationDate": 1700000000,
+  "DeploymentStartStatus": 1,
+  "DeploymentStatus": [
+    {
+      "Status": 3,
+      "Time": 1700000000
+    }
+  ],
+  "EndpointId": 10,
+  "EntryPoint": "docker-compose.yml",
+  "Env": "<redacted>",
+  "FromAppTemplate": false,
+  "GitConfig": null,
+  "Id": 123,
+  "Name": "esphome",
+  "Namespace": "",
+  "Option": {
+    "HelmAtomic": false,
+    "Prune": true
+  },
+  "ProjectPath": "<project path>",
+  "ResourceControl": null,
+  "Status": 3,
+  "SwarmId": "<swarm ID>",
+  "Type": 1,
+  "UpdateDate": 1700000000,
+  "UpdatedBy": "<user>"
+}
+```
+
+All top-level keys from the captured response are shown, including the nested `DeploymentStatus` and `Option` fields. `AdditionalFiles` and `Env` values are redacted; IDs, timestamps, and user values are illustrative.
+
+Multiple Portainer instances are supported. `config_entry_id` can be omitted when exactly one instance is loaded. When multiple instances are loaded, select the desired instance in the action editor or supply its config entry ID:
+
+```yaml
+action: portainer_utils.stack_redeploy
+data:
+  config_entry_id: 0123456789abcdef0123456789abcdef
+  name: my-stack
+```
+
+## Development
+
+Requires Python 3.14.2+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-```
-
-On Linux/macOS, you can also install the optional `gunicorn` production WSGI server:
-
-```bash
-uv sync --extra server
-```
-
-## Configuration
-
-Settings are resolved with the following precedence (highest to lowest):
-
-1. CLI flag / web query parameter
-2. Environment variable
-3. RC file (`.portainerutilsrc` by default if present, or path passed to `--config` / `-C`)
-4. Default value
-
-Config file behavior:
-
-- Omitting `--config` and `--no-config` loads `./.portainerutilsrc` if it exists and does nothing if it does not.
-- Passing `--no-config` disables loading any config file.
-- Passing `--config` / `-C` without a value loads `./.portainerutilsrc` and fails if it is missing or malformed.
-- Passing `--config <path>` / `-C <path>` loads `<path>` and fails if it is missing or malformed.
-
-| Env Var | RC File | CLI Arg | Web Query Param | Description | Default |
-| --- | --- | --- | --- | --- | --- |
-| `PORTAINER_URL` | `[portainer].url` | `--url` / `-U` | — | Portainer base URL (e.g. `https://portainer.example.com`) | — |
-| `PORTAINER_TOKEN` | `[portainer].token` | `--token` / `-T` | — | Portainer API key (`X-API-Key`) or JWT (`Authorization: Bearer`) | — |
-| `PORTAINER_TIMEOUT` | `[portainer].timeout` | `--timeout` / `-t` | `timeout` | Portainer HTTP request timeout in seconds (`> 0`) | `30.0` |
-| `PORTAINER_LOG_LEVEL` | `[log].level` | `--log-level` | — | Global log level (integer or level name) | `WARNING` |
-| `PORTAINER_LOG_FORMAT` | `[log].format` | `--log-format` | — | Global log line format (percent-style) | `%(asctime)s - %(levelname)-8s - %(name)s - %(message)s` |
-| `PORTAINER_VERIFY_SSL` | `[portainer].verify_ssl` | `--verify-ssl` / `--no-verify-ssl` | — | Verify TLS certificates | `true` |
-| `PORTAINER_JSON` | `[portainer].json` | `--json` / `--no-json` | `json` | Return output as JSON instead of plaintext | `false` (`true` for `app`) |
-| — | — | `--config` / `-C` | — | Path to RC (INI) config file (uses `./.portainerutilsrc` when passed without a value) | — |
-| — | — | `--no-config` | — | Do not load any config file | `false` |
-
-### Example `.portainerutilsrc`
-
-```ini
-[app]
-host = 127.0.0.1
-port = 80
-
-[log]
-level = WARNING
-format = %(asctime)s - %(levelname)-8s - %(name)s - %(message)s
-
-[portainer]
-url = https://portainer.example.com
-token = ptr_your_token
-timeout = 30.0
-verify_ssl = true
-json = false
-
-[stack_redeploy]
-prune = false
-pull_image = true
-```
-
-## Running the CLI
-
-Run via `python -m portainer_utils` (or `portainer-utils` when installed as a script).
-
-Global options can be placed before or after any subcommand (for example, `portainer-utils --json version` and `portainer-utils version --json` are equivalent). All commands accept `-h`, `-?`, and `--help`, and help output adapts to the current terminal width.
-
-```bash
-uv run python -m portainer_utils help
-uv run python -m portainer_utils version
-```
-
-### Commands
-
-| Command | Web Endpoint | Description |
-| --- | --- | --- |
-| `version` | `/version` (alias: `/`) | Display version information (takes no arguments) |
-| `help` | `/help` | Display help information (takes no arguments) |
-| `app` | *N/A* | Run the web app in a development server |
-| `stack-redeploy` | `/stack-redeploy` | Fetch an existing web-editor stack's compose file and redeploy it |
-
-### Redeploy a stack
-
-```bash
-uv run python -m portainer_utils \
-  --url https://portainer.example.com \
-  --token ptr_your_token \
-  stack-redeploy my-stack \
-  --endpoint local \
-  --prune \
-  --no-pull-image
-```
-
-Or using an RC file:
-
-```bash
-uv run python -m portainer_utils --config=.portainerutilsrc --json stack-redeploy my-stack
-```
-
-`stack-redeploy` options:
-
-| Env Var | RC File | CLI Arg | Web Query Param | Description | Default |
-| --- | --- | --- | --- | --- | --- |
-| — | — | `name` | `name` | Stack name to redeploy | — |
-| — | — | `--endpoint` | `endpoint` | Endpoint name or numeric ID | — |
-| `PORTAINER_STACK_REDEPLOY_PRUNE` | `[stack_redeploy].prune` | `--prune` / `--no-prune` | `prune` | Prune services that are no longer referenced | `false` |
-| `PORTAINER_STACK_REDEPLOY_PULL_IMAGE` | `[stack_redeploy].pull_image` | `--pull-image` / `--no-pull-image` | `pull-image` | Pull latest images before redeploying | `true` |
-
-## Running the Web App (REST API)
-
-### Built-in development server
-
-Runs Flask with `debug=True` for local development:
-
-```bash
-uv run python -m portainer_utils app
-```
-
-| Env Var | RC File | CLI Arg | Web Query Param | Description | Default |
-| --- | --- | --- | --- | --- | --- |
-| `HOST` | `[app].host` | `host` | — | Host interface to bind | `127.0.0.1` |
-| `PORT` | `[app].port` | `--port` | — | Port to listen on | `80` |
-
-Example with a custom RC file, host, and port:
-
-```bash
-uv run python -m portainer_utils --config=.portainerutilsrc app 0.0.0.0 --port 8080
-```
-
-### Production WSGI server (Linux/macOS)
-
-```bash
-uv run --extra server gunicorn portainer_utils.app:app
-```
-
-### Endpoints
-
-- `GET /` (alias of `GET /version`) — Returns app name and version as plaintext or JSON (`?json=true`).
-- `GET /version` — Returns app name and version as plaintext or JSON (`?json=true`).
-- `GET /help` — Returns documentation for all endpoints, query parameters, and outputs as plaintext or JSON (`?json=true`).
-- `POST /stack-redeploy` — Redeploys a web-editor stack.
-  - Query params: `name` (required), `endpoint`, `prune`, `pull-image` (also accepts `pull_image`), `timeout`, `json`.
-  - Optional auth headers: `X-API-Key` or `Authorization: Bearer <token>`.
-
-Example requests:
-
-```bash
-# Check service name and version (plaintext or JSON)
-curl http://127.0.0.1/
-curl "http://127.0.0.1/version?json=true"
-
-# View endpoint, parameter, and output documentation
-curl http://127.0.0.1/help
-
-# Redeploy a stack using query parameters (with PORTAINER_URL and PORTAINER_TOKEN set)
-curl -X POST "http://127.0.0.1/stack-redeploy?name=my-stack&endpoint=local&prune=true&json=true"
-```
-
-## Running Tests
-
-```bash
+uv run ruff check custom_components/portainer_utils
+uv run python -m compileall -q custom_components/portainer_utils
 uv run python -m unittest discover -s tests -v
 ```
+
+`uv sync` creates the project virtual environment and installs Home Assistant for editor type completion, along with the integration's development tools.
